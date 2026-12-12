@@ -1,7 +1,7 @@
 import json
 import logging
 import datetime
-from fastapi import APIRouter, Request, status as fastapi_status
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from telegram import Update
 from src.config import TOKEN, GOOGLE_CREDENTIALS_JSON, SPREADSHEET_NAME

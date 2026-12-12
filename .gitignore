@@ -16,3 +16,4 @@ out/
 Thumbs.db
 .env
 *.db
+*__pycache__/**

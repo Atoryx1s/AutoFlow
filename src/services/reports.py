@@ -5,12 +5,17 @@ import json
 import logging
 from datetime import timedelta
 import gspread
+import hashlib
+import io
+import asyncio
 from google.oauth2.service_account import Credentials
+from googleapiclient.http import MediaIoBaseDownload
 from telegram import Update
 from telegram.ext import CallbackContext
 from googleapiclient.discovery import build
 from src.config import GOOGLE_CREDENTIALS_JSON, REPORT_SPREADSHEET_NAME, GOOGLE_SHEETS_EMAIL, QUESTIONS, TIMEZONE, CHAT_ID
 from src.database import get_sheet
+from src.services.email_serv import send_monthly_report_email
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +116,8 @@ async def generate_monthly_report(update: Update, context: CallbackContext, mont
                 spreadsheet_id = spreadsheet.id
 
                 creds_obj = Credentials.from_service_account_info(creds_dict, scopes=[
-                    "https://www.googleapis.com/auth/spreadsheets"
+                    "https://www.googleapis.com/auth/spreadsheets",
+                    "https://www.googleapis.com/auth/drive.readonly"
                 ])
                 service = build('sheets', 'v4', credentials=creds_obj)
 
@@ -247,6 +253,36 @@ async def generate_monthly_report(update: Update, context: CallbackContext, mont
             await context.bot.send_message(chat_id=CHAT_ID, text=caption)
 
         logger.info(f"Report {report_name} úspešne vytvorený: {report_url}")
+
+        drive_service = build('drive', 'v3', credentials=creds_obj)
+        request = drive_service.files().export_media(fileId=spreadsheet_id, mimeType='application/pdf')
+        pdf_buffer = io.BytesIO()
+        downloader = MediaIoBaseDownload(pdf_buffer, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+
+        pdf_bytes = pdf_buffer.getvalue()
+        sha256_hash = hashlib.sha256(pdf_bytes).hexdigest()
+        pdf_filename = f"Report_{month_start.strftime('%Y_%m')}.pdf"
+
+        await context.bot.send_document(
+            chat_id=update.effective_chat.id if update else CHAT_ID,
+            document=io.BytesIO(pdf_bytes),
+            filename=pdf_filename,
+            caption=f"🔐 SHA-256:\n`{sha256_hash}`",
+            parse_mode="Markdown"
+        ) 
+        if update is None:
+            email_sent = await asyncio.to_thread(
+                send_monthly_report_email,
+                pdf_bytes,
+                pdf_filename,
+                sha256_hash,
+                month_start.strftime('%B %Y')
+        )
+        if email_sent:
+            await context.bot.send_message(chat_id=CHAT_ID, text="Správa vo formáte PDF spolu s hash kódom SHA-256 bola úspešne odoslaná na e-mail.")
 
     except Exception as e:
             error_msg = f"Chyba pri generovaní reportu: {str(e)}"

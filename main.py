@@ -9,6 +9,7 @@ from src.config import TOKEN, TIMEZONE
 import src.bot.handlers as handlers
 from src.bot.jobs import send_daily_check, monthly_auto_report
 from src.api import router as api_router, set_telegram_app
+from src.bot.jobs import send_daily_check, monthly_auto_report, send_check_reminder
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -31,9 +32,11 @@ async def lifespan(app: FastAPI):
     telegram_app.add_handler(CommandHandler("full_report", handlers.full_report_command))
     telegram_app.add_handler(CommandHandler("last_month", handlers.last_month_report_command))
     telegram_app.add_handler(CommandHandler("test", handlers.test_check))
+    telegram_app.add_handler(CommandHandler("lang", handlers.lang_command))
 
     telegram_app.job_queue.run_daily(send_daily_check, time=datetime.time(hour=7, minute=0, tzinfo=TIMEZONE), name="daily_message")
     telegram_app.job_queue.run_daily(monthly_auto_report, time=datetime.time(hour=12, minute=0, tzinfo=TIMEZONE), name="monthly_report")
+    telegram_app.job_queue.run_daily(send_check_reminder, time=datetime.time(hour=10, minute=0, tzinfo=TIMEZONE), data={"deadline": "12:00"}, name="reminder_10am")
 
     await telegram_app.initialize()
     await telegram_app.start()

@@ -163,3 +163,16 @@ def add_signature_to_report(signature_url=None):
         logger.error(f"Error adding signature: {e}")
         return False
 
+def is_today_check_completed() -> bool:
+    sheet = get_sheet()
+    if not sheet:
+        return False
+    today_str = get_current_date()
+    all_rows = sheet.get_all_values()
+    
+    for row in all_rows[1:]:
+        if row and row[0] == today_str:
+            answers = row[2 : 2 + len(QUESTIONS)]
+            return len(answers) == len(QUESTIONS) and all(a.strip() != "" for a in answers)
+    return False
+

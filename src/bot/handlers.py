@@ -1,7 +1,6 @@
 import logging
 import asyncio
 import aiohttp
-import calendar
 import datetime
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import CallbackContext
@@ -10,6 +9,7 @@ from src.database import log_or_update_data, add_signature_to_report
 from src.services.email_serv import send_feedback_email
 from src.services.weather import get_weather
 from src.services.reports import generate_monthly_report
+from src.i18n import t
 import base64
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,15 @@ async def send_question_impl(chat_id, context, question_idx):
     await context.bot.send_message(chat_id=chat_id, text=question_text, reply_markup=InlineKeyboardMarkup(keyboard))
 
 async def button_handler(update: Update, context: CallbackContext):
+        
     query = update.callback_query
+
+    if query.data.startswith("LANG_"):
+        new_lang = query.data.split("_")[1]
+        context.bot_data["lang"] = new_lang
+        await query.answer(text=t("lang_changed", new_lang))
+        return
+        
     await query.answer()
     answer, q_idx_str = query.data.split('_')
     question_idx = int(q_idx_str)
@@ -189,3 +197,14 @@ async def test_check(update: Update, context: CallbackContext):
     from src.bot.jobs import send_daily_check
     await update.message.reply_text("Starting test...")
     await send_daily_check(context)
+
+async def lang_command(update: Update, context: CallbackContext):
+    keyboard = [
+        [
+            InlineKeyboardButton("🇸🇰 Slovenčina", callback_data="LANG_sk"),
+            InlineKeyboardButton("🇬🇧 English", callback_data="LANG_en"),
+            InlineKeyboardButton("🇺🇦 Українська", callback_data="LANG_ua"),
+        ]
+    ]
+    current_lang = context.bot_data.get("lang", "sk")
+    await update.message.reply_text(t("choose_lang", current_lang), reply_markup=InlineKeyboardMarkup(keyboard))

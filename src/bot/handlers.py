@@ -21,7 +21,7 @@ def get_lang(context: CallbackContext) -> str:
         return context.application.bot_data.get("lang", "sk")
     return "sk"
 
-sync def send_question_impl(chat_id, context, question_idx):
+async def send_question_impl(chat_id, context, question_idx):
     lang = get_lang(context)
     questions = t("questions", lang)
 
@@ -73,7 +73,7 @@ async def button_handler(update: Update, context: CallbackContext):
         await context.bot.send_message(chat_id=query.message.chat_id, text=text)
         context.user_data.pop("survey_step", None)
 
-aasync def photo_command(update: Update, context: CallbackContext):
+async def photo_command(update: Update, context: CallbackContext):
     lang = get_lang(context)
     questions = t("questions", lang)
     current_step = context.user_data.get("survey_step", 0)

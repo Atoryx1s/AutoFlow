@@ -14,57 +14,74 @@ import base64
 
 logger = logging.getLogger(__name__)
 
-async def send_question_impl(chat_id, context, question_idx):
-    if question_idx >= len(QUESTIONS):
+def get_lang(context: CallbackContext) -> str:
+    if context and getattr(context, "bot_data", None):
+        return context.bot_data.get("lang", "sk")
+    if context and getattr(context, "application", None):
+        return context.application.bot_data.get("lang", "sk")
+    return "sk"
+
+sync def send_question_impl(chat_id, context, question_idx):
+    lang = get_lang(context)
+    questions = t("questions", lang)
+
+    if question_idx >= len(questions):
         success = await asyncio.to_thread(add_signature_to_report)
-        text = "✅ Kontrola bola dokončená. Správa bola podpísaná! Pekný deň!" if success else "✅ Kontrola bola dokončená. Prajeme vám pekný deň!"
+        text = t("check_done", lang) if success else t("survey_finished", lang)
         await context.bot.send_message(chat_id=chat_id, text=text)
         return
 
-    question_text = QUESTIONS[question_idx]["text"]
+    question_text = questions[question_idx]
     keyboard = [
-        [InlineKeyboardButton("✅ V poriadku", callback_data=f'OK_{question_idx}')],
-        [InlineKeyboardButton("❌ Nie", callback_data=f'NO_{question_idx}')]
+        [InlineKeyboardButton(t("btn_ok", lang), callback_data=f'OK_{question_idx}')],
+        [InlineKeyboardButton(t("btn_no", lang), callback_data=f'NO_{question_idx}')]
     ]
     await context.bot.send_message(chat_id=chat_id, text=question_text, reply_markup=InlineKeyboardMarkup(keyboard))
 
 async def button_handler(update: Update, context: CallbackContext):
-        
     query = update.callback_query
+    await query.answer()
 
     if query.data.startswith("LANG_"):
         new_lang = query.data.split("_")[1]
         context.bot_data["lang"] = new_lang
-        await query.answer(text=t("lang_changed", new_lang))
+        await query.edit_message_text(text=t("lang_changed", new_lang))
         return
-        
-    await query.answer()
+
+    lang = get_lang(context)
+    questions = t("questions", lang)
+
     answer, q_idx_str = query.data.split('_')
     question_idx = int(q_idx_str)
 
     success = await asyncio.to_thread(log_or_update_data, query.message.chat_id, question_idx, answer)
     if not success:
-        await query.message.reply_text("❌ Chyba pri ukladaní údajov.")
+        await query.message.reply_text(t("save_error", lang))
         return
 
-    await query.edit_message_text(text=f"{QUESTIONS[question_idx]['text']}\nOdpoveď: {'✅' if answer == 'OK' else '❌'}")
+    answer_icon = "✅" if answer == "OK" else "❌"
+    await query.edit_message_text(
+        text=f"{questions[question_idx]}\n{t('answer_label', lang)}: {answer_icon}"
+    )
     context.user_data["survey_step"] = question_idx + 1
 
-    if context.user_data["survey_step"] < len(QUESTIONS):
+    if context.user_data["survey_step"] < len(questions):
         await send_question_impl(query.message.chat_id, context, context.user_data["survey_step"])
     else:
         success = await asyncio.to_thread(add_signature_to_report)
-        text = "✅ Kontrola bola dokončená. Správa bola podpísaná! Ďakujem 😉" if success else "✅ Anketa je ukončená! Ďakujeme 😉"
+        text = t("check_done", lang) if success else t("survey_finished", lang)
         await context.bot.send_message(chat_id=query.message.chat_id, text=text)
         context.user_data.pop("survey_step", None)
 
-async def photo_command(update: Update, context: CallbackContext):
+aasync def photo_command(update: Update, context: CallbackContext):
+    lang = get_lang(context)
+    questions = t("questions", lang)
     current_step = context.user_data.get("survey_step", 0)
-    if current_step - 1 >= len(QUESTIONS):
-        await update.message.reply_text("✅ Anketa je už ukončená!")
+    if current_step - 1 >= len(questions):
+        await update.message.reply_text(t("survey_finished", lang))
         return
     current_photos = context.user_data.get("current_photos", [])
-    await update.message.reply_text(f"📷 Pošlite fotografie jednu po druhej.\nUž uložené: {len(current_photos)} foto")
+    await update.message.reply_text(t("photo_prompt", lang, count=len(current_photos)))
 
 async def upload_to_freeimagehost(file_path: str, token: str, freeimage_api_key: str) -> str:
     if not freeimage_api_key:
@@ -109,26 +126,23 @@ async def upload_to_freeimagehost(file_path: str, token: str, freeimage_api_key:
         raise
     
 async def photo(update: Update, context: CallbackContext):
+    lang = get_lang(context)
+    questions = t("questions", lang)
     current_step = context.user_data.get("survey_step", 0)
 
     question_idx = current_step - 1
-    if question_idx >= len(QUESTIONS):
-        await update.message.reply_text("✅ Anketa bola ukončená!")
+    if question_idx >= len(questions):
+        await update.message.reply_text(t("survey_finished", lang))
         return
 
-    question = QUESTIONS[question_idx]
-    column = question["column"]
-
-    photo = update.message.photo[-1]
-    file = await photo.get_file()
+    photo_obj = update.message.photo[-1]
+    file = await photo_obj.get_file()
 
     full_url = file.file_path
     if full_url and f"/bot{TOKEN}/" in full_url:
         file_path = full_url.split(f"/bot{TOKEN}/")[-1]
     else:
         file_path = full_url
-
-    logger.info(f"Extracted file path: {file_path}")
 
     permanent_url = await upload_to_freeimagehost(file_path, TOKEN, IMGBB_API_KEY)
 
@@ -145,52 +159,61 @@ async def photo(update: Update, context: CallbackContext):
     )
 
     if success:
-        await update.message.reply_text(
-            f"✅ Fotografia je uložená!\n"
-            f"📸 Celkom zachované: {len(current_photos)} foto\n\n"
-            f"Môžete poslať ďalšie fotografie alebo odpovedať na otázky"
-        )
+        await update.message.reply_text(t("photo_saved", lang, count=len(current_photos)))
     else:
-        await update.message.reply_text("❌ Chyba pri ukladaní fotografie.")
+        await update.message.reply_text(t("photo_error", lang))
 
 async def feedback_command(update: Update, context: CallbackContext):
+    lang = get_lang(context)
     context.user_data['awaiting_feedback'] = True
-    await update.message.reply_text("📝 Napíšte nám svoje pripomienky alebo návrhy:")
+    await update.message.reply_text(t("feedback_prompt", lang))
 
 async def handle_feedback_message(update: Update, context: CallbackContext):
-    if not context.user_data.get('awaiting_feedback'): return
+    if not context.user_data.get('awaiting_feedback'):
+        return
+    lang = get_lang(context)
     success = await asyncio.to_thread(send_feedback_email, update.message.text)
-    await update.message.reply_text("✅ Ďakujeme za vašu spätnú väzbu!" if success else "❌ Pri odosielaní došlo k chybe.")
+    await update.message.reply_text(t("feedback_thanks", lang) if success else t("feedback_error", lang))
     context.user_data['awaiting_feedback'] = False
 
 async def cancel_feedback(update: Update, context: CallbackContext):
     if context.user_data.get('awaiting_feedback'):
+        lang = get_lang(context)
         context.user_data['awaiting_feedback'] = False
-        await update.message.reply_text("❌ Odoslanie recenzie bolo zrušené.")
+        await update.message.reply_text(t("feedback_cancelled", lang))
 
 async def status(update: Update, context: CallbackContext):
+    lang = get_lang(context)
+    total = len(t("questions", lang))
     current_step = context.user_data.get("survey_step", 0)
-    if not current_step: await update.message.reply_text("Otázky ešte neboli zverejnené!")
-    elif current_step < len(QUESTIONS): await update.message.reply_text(f"📋 Aktuálny stav: {current_step}/{len(QUESTIONS)}")
-    else: await update.message.reply_text("✅ Anketa bola ukončená!")
+    if not current_step:
+        await update.message.reply_text(t("status_not_started", lang))
+    elif current_step < total:
+        await update.message.reply_text(t("status_progress", lang, current=current_step, total=total))
+    else:
+        await update.message.reply_text(t("survey_finished", lang))
 
 async def podpis(update: Update, context: CallbackContext):
-    await context.bot.send_message(chat_id=CHAT_ID, text=f"Podpisovatel: {SIGNED_BY}")
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=f"{t('signer_label', lang)}: {SIGNED_BY}")
 
 async def pocasie(update: Update, context: CallbackContext):
-    await context.bot.send_message(chat_id=CHAT_ID, text=f"Počasie v Košiciach: {get_weather()}")
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=f"{t('weather_label', lang)}: {get_weather()}")
 
 async def report_command(update: Update, context: CallbackContext):
-    await context.bot.send_message(chat_id=CHAT_ID, text="Počkajte chvíľu, report sa pripravuje...")
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=t("report_preparing", lang))
     await generate_monthly_report(update, context, month_offset=0)
 
 async def full_report_command(update: Update, context: CallbackContext):
-    await context.bot.send_message(chat_id=CHAT_ID, text="Počkajte chvíľu, report sa pripravuje...")
-    today = datetime.datetime.now(TIMEZONE)
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=t("report_preparing", lang))
     await generate_monthly_report(update, context, month_offset=0)
 
 async def last_month_report_command(update: Update, context: CallbackContext):
-    await context.bot.send_message(chat_id=CHAT_ID, text="Počkajte chvíľu, report sa pripravuje...")
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=t("report_preparing", lang))
     await generate_monthly_report(update, context, month_offset=-1)
 
 async def test_check(update: Update, context: CallbackContext):

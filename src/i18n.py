@@ -1,6 +1,5 @@
 TRANSLATIONS = {
     "sk": {
-        "report_test": "⏳ Spúšťam testovú generáciu PDF reportu a odosielanie e-mailom...",
         "answer_label": "Odpoveď",
         "save_error": "❌ Chyba pri ukladaní údajov.",
         "survey_finished": "✅ Anketa je ukončená! Ďakujeme 😉",
@@ -35,7 +34,6 @@ TRANSLATIONS = {
         ]
     },
     "en": {
-        "report_test": "⏳ Starting test generation of PDF report and sending by email...",
         "answer_label": "Answer",
         "save_error": "❌ Error saving data.",
         "survey_finished": "✅ Inspection is finished! Thank you 😉",
@@ -70,7 +68,6 @@ TRANSLATIONS = {
         ]
     },
     "ua": {
-        "report_test": "⏳ Запускаю тестову генерацію PDF-звіту та відправку на пошту...",
         "answer_label": "Відповідь",
         "save_error": "❌ Помилка під час збереження даних.",
         "survey_finished": "✅ Перевірку завершено! Дякуємо 😉",

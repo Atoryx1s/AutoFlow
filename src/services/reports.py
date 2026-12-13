@@ -180,7 +180,8 @@ async def generate_monthly_report(update: Update, context: CallbackContext, mont
         sheet_id = report_sheet.id
 
         creds_obj = Credentials.from_service_account_info(creds_dict, scopes=[
-            "https://www.googleapis.com/auth/spreadsheets"
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive.readonly"
         ])
         service = build('sheets', 'v4', credentials=creds_obj)
 

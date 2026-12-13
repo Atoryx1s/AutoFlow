@@ -25,9 +25,9 @@ async def send_question(chat_id, context, question_idx):
 
 async def send_daily_check(context: CallbackContext):
     try:
-        if not is_weekday():
-            logger.info("Dnes je voľný deň – oznámenie sa nezasiela")
-            return
+        # if not is_weekday():
+        #     logger.info("Dnes je voľný deň – oznámenie sa nezasiela")
+        #     return
 
         lang = get_job_lang(context)
         date = datetime.datetime.now(TIMEZONE).strftime("%d.%m.%Y")

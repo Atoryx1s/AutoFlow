@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI):
     telegram_app.add_handler(CommandHandler("last_month", handlers.last_month_report_command))
     telegram_app.add_handler(CommandHandler("test", handlers.test_check))
     telegram_app.add_handler(CommandHandler("lang", handlers.lang_command))
+    telegram_app.add_handler(CommandHandler("test_report", handlers.test_report_command))
 
     telegram_app.job_queue.run_daily(send_daily_check, time=datetime.time(hour=7, minute=0, tzinfo=TIMEZONE), name="daily_message")
     telegram_app.job_queue.run_daily(monthly_auto_report, time=datetime.time(hour=12, minute=0, tzinfo=TIMEZONE), name="monthly_report")

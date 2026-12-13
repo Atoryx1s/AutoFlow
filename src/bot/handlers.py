@@ -210,6 +210,11 @@ async def full_report_command(update: Update, context: CallbackContext):
     await context.bot.send_message(chat_id=CHAT_ID, text=t("report_preparing", lang))
     await generate_monthly_report(update, context, month_offset=0)
 
+async def test_report_command(update: Update, context: CallbackContext):
+    lang = get_lang(context)
+    await context.bot.send_message(chat_id=CHAT_ID, text=t("report_test", lang))
+    await generate_monthly_report(None, context, month_offset=0)
+
 async def last_month_report_command(update: Update, context: CallbackContext):
     lang = get_lang(context)
     await context.bot.send_message(chat_id=CHAT_ID, text=t("report_preparing", lang))
